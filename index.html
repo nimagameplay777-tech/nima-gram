@@ -43,14 +43,16 @@ button{cursor:pointer}
 .b3{width:22vw;height:22vw;background:#FFD9A0;top:44%;left:38%;animation-delay:-13s;opacity:.35}
 @keyframes fl{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(4vw,-3vw,0) scale(1.08)}66%{transform:translate3d(-3vw,3vw,0) scale(.95)}}
 #app{position:relative;z-index:1;height:100dvh;display:flex;flex-direction:column}
-#authView{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;overflow-y:auto;
+/* ✅ FIX: فرم ورود/ثبت‌نام دیگر بریده نمی‌شود و کامل اسکرول می‌شود */
+#authView{position:fixed;inset:0;z-index:50;display:flex;padding:18px;overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:radial-gradient(1000px 620px at 80% 0%,#FFF4DC,transparent 60%),linear-gradient(150deg,#FFFDF7,#FFF6E6)}
 .stage{perspective:1600px;width:100%;max-width:420px;margin:auto}
-.flip{position:relative;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.55,.05,.2,1)}
-.flip.rev{transform:rotateY(180deg)}
-.face{backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:26px;background:var(--panel2);
-  box-shadow:var(--sh3);padding:26px 24px 24px;border:1px solid #F6EBD6;overflow:hidden}
-.face.back{position:absolute;inset:0;transform:rotateY(180deg)}
+.flip{position:relative}
+.face{display:none;border-radius:26px;background:var(--panel2);box-shadow:var(--sh3);padding:26px 24px 24px;
+  border:1px solid #F6EBD6;animation:cardIn .55s cubic-bezier(.2,.9,.25,1)}
+#flip:not(.rev) .face.front{display:block}
+#flip.rev .face.back{display:block}
+@keyframes cardIn{from{opacity:0;transform:rotateY(55deg) scale(.95)}to{opacity:1;transform:none}}
 .brand{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:14px}
 .cube{width:66px;height:66px;position:relative;transform-style:preserve-3d;animation:sp 14s linear infinite}
 @keyframes sp{from{transform:rotateX(-18deg) rotateY(0)}to{transform:rotateX(-18deg) rotateY(360deg)}}
@@ -429,7 +431,6 @@ button{cursor:pointer}
 <div id="toasts"></div>
 <script>
 "use strict";
-/* محافظ خطا: اگر روزی خطایی آمد، به‌جای سکوت پیام می‌دهد */
 window.addEventListener('error',function(ev){
   try{var t=document.createElement('div');t.className='toast';
     t.textContent='⚠️ خطا: '+(ev.message||'نامشخص');
@@ -546,7 +547,6 @@ function readImage(file,maxDim,q){maxDim=maxDim||1280;q=q||.78;
     fr.onerror=rej;fr.readAsDataURL(file);});}
 function pickFile(a){return new Promise(function(r){var i=document.createElement('input');i.type='file';i.accept=a||'';i.onchange=function(){r(i.files[0]||null);};i.click();});}
 function cleanUN(s){return String(s||'').trim().replace(/^@/,'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32);}
-/* ================= AUTH ================= */
 var Auth={
   init:function(){
     var self=this;
@@ -555,9 +555,9 @@ var Auth={
     if(matchMedia('(hover:hover)').matches){
       var st=$('.stage');
       st.addEventListener('mousemove',function(e){var r=st.getBoundingClientRect();
-        var x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5,f=$('#flip');
-        f.style.transform=f.classList.contains('rev')?('rotateY('+(180+x*11)+'deg) rotateX('+(-y*9)+'deg)'):('rotateY('+(x*11)+'deg) rotateX('+(-y*9)+'deg)');});
-      st.addEventListener('mouseleave',function(){var f=$('#flip');f.style.transform=f.classList.contains('rev')?'rotateY(180deg)':'';});}
+        var x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+        $('#flip').style.transform='rotateY('+(x*8)+'deg) rotateX('+(-y*6)+'deg)';});
+      st.addEventListener('mouseleave',function(){$('#flip').style.transform='';});}
     $('#liBtn').addEventListener('click',function(){self.login();});
     $('#liPass').addEventListener('keydown',function(e){if(e.key==='Enter')self.login();});
     $('#suBtn').addEventListener('click',function(){self.signup();});
@@ -790,7 +790,7 @@ var App={
       '<div class="dItem" data-a="profile">'+ico('i-user')+' پروفایل من</div>'+
       '<div class="dSep"></div>'+
       '<div class="dItem" data-a="out" style="color:var(--red)">'+ico('i-out')+' خروج از حساب</div>'+
-      '<div style="padding:16px 18px;font-size:11.5px;color:var(--muted)">نیماگرام نسخه ۲.۱</div>';
+      '<div style="padding:16px 18px;font-size:11.5px;color:var(--muted)">نیماگرام نسخه ۲.۲</div>';
     $('#dItems').onclick=function(e){var it=e.target.closest('.dItem');if(!it)return;UI.drawer(false);
       var a=it.dataset.a;
       if(a==='newgroup')Chat.createDialog('group');
@@ -1132,7 +1132,7 @@ var Chat={
         .then(function(){delete S.list[id];delete S.chats[id];saveList();saveChats();App.closeChat();App.renderList();toast('👋 خارج شدید');});}
     return dbPatch('chats/'+id+'/members/'+S.uid,{role:'member',joined:now()})
       .then(function(){return dbPut('chatLists/'+S.uid+'/'+id,{id:id,type:c.type,title:c.title,ts:now(),unread:0,pin:0,mute:0,arch:0,last:'شما عضو شدید',lastBy:S.uid});})
-      .then(function(){S.chats[id]=Object.assign({},c,{members:Object.assign({},c.members,{},((function(){var o={};o[S.uid]={role:'member',joined:now()};return o;})()))});
+      .then(function(){S.chats[id]=Object.assign({},c,{members:Object.assign({},c.members,((function(){var o={};o[S.uid]={role:'member',joined:now()};return o;})()))});
         App.openChat(id);toast('✅ عضو شدید');});},
   newMenu:function(){if(innerWidth<=900)UI.sheet([{t:'گفتگوی جدید',i:'user',f:function(){Chat.contacts();}},{t:'گروه جدید',i:'users',f:function(){Chat.createDialog('group');}},{t:'کانال جدید',i:'mega',f:function(){Chat.createDialog('channel');}},{t:'استوری جدید',i:'plus',f:function(){Story.create();}},{t:'پیام‌های ذخیره‌شده',i:'bookmark',f:function(){App.openSaved();}}]);
     else{var f=$('#fab'),r=f.getBoundingClientRect();
